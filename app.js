@@ -1,71 +1,333 @@
 
+"use strict";
+
+/* ==========================================
+   1. GENEL DEĞİŞKENLER
+========================================== */
+
+let signatureCount = 5;
+let threshold = 85;
+let savedThresholdForResults = 85;
+
+let current = 0;
+let signatures = [];
+let reference = null;
+
+
+/* ==========================================
+   2. 320x320 GÖRÜNTÜYÜ 80x80 MATRİSE ÇEVİR
+========================================== */
+
 function toMatrix80(source) {
-  const output = new Uint8Array(80 * 80);
 
-  for (let y = 0; y < 80; y++) {
-    for (let x = 0; x < 80; x++) {
-      let ink = 0;
+    if (!source || source.length !== 320 * 320) {
+        throw new Error("Görüntü boyutu 320x320 olmalıdır.");
+    }
 
-      for (let dy = 0; dy < 4; dy++) {
-        for (let dx = 0; dx < 4; dx++) {
-          ink += source[
-            (y * 4 + dy) * 320 + x * 4 + dx
-          ];
+    const output = new Uint8Array(80 * 80);
+
+    for (let y = 0; y < 80; y++) {
+
+        for (let x = 0; x < 80; x++) {
+
+            let ink = 0;
+
+            for (let dy = 0; dy < 4; dy++) {
+
+                for (let dx = 0; dx < 4; dx++) {
+
+                    ink += source[
+                        (y * 4 + dy) * 320 + x * 4 + dx
+                    ];
+
+                }
+
+            }
+
+            output[y * 80 + x] =
+                ink >= 8 ? 1 : 0;
+
         }
-      }
 
-      output[y * 80 + x] = ink >= 8 ? 1 : 0;
     }
-  }
 
-  return output;
+    return output;
 }
-function initializeSettings() {
-    const thresholdSlider = document.getElementById("threshold");
-    const thresholdValue = document.getElementById("thresholdValue");
-    const signatureSelect = document.getElementById("signatureCount");
-    const startButton = document.getElementById("startSetup");
 
-    // Varsayılan değerler yalnızca başlangıçta atanır.
-    if (!thresholdSlider.value) {
-        thresholdSlider.value = 85;
+
+/* ==========================================
+   3. AŞAMALAR ARASI GEÇİŞ
+========================================== */
+
+function showStage(number) {
+
+    const stages = [
+        "setup",
+        "document",
+        "signing",
+        "analysis"
+    ];
+
+    if (number < 1 || number > 4) {
+        console.error("Geçersiz aşama:", number);
+        return;
     }
+
+    stages.forEach((id, index) => {
+
+        const section = document.getElementById(id);
+
+        if (section) {
+
+            section.classList.toggle(
+                "hidden",
+                index !== number - 1
+            );
+
+        } else {
+
+            console.error("HTML aşaması bulunamadı:", id);
+
+        }
+
+        const step = document.getElementById(
+            "step" + (index + 1)
+        );
+
+        if (step) {
+
+            step.classList.toggle(
+                "active",
+                index === number - 1
+            );
+
+        }
+
+    });
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+
+}
+
+
+/* ==========================================
+   4. KONTROLÖR AYARLARI
+========================================== */
+
+function initializeSettings() {
+
+    const thresholdSlider =
+        document.getElementById("threshold");
+
+    const thresholdValue =
+        document.getElementById("thresholdValue");
+
+    const signatureSelect =
+        document.getElementById("signatureCount");
+
+    const startButton =
+        document.getElementById("startSetup");
+
+    const totalSignatures =
+        document.getElementById("totalSignatures");
+
+    // HTML elemanlarının kontrolü
+    if (
+        !thresholdSlider ||
+        !thresholdValue ||
+        !signatureSelect ||
+        !startButton ||
+        !totalSignatures
+    ) {
+
+        console.error(
+            "Ayar alanları bulunamadı. HTML ID değerlerini kontrol edin."
+        );
+
+        return;
+
+    }
+
+    // Başlangıç değerlerini yalnızca boşsa ata.
+    if (!thresholdSlider.value) {
+        thresholdSlider.value = "85";
+    }
+
+    if (!signatureSelect.value) {
+        signatureSelect.value = "5";
+    }
+
+    thresholdSlider.min = "50";
+    thresholdSlider.max = "100";
+    thresholdSlider.step = "1";
 
     threshold = Number(thresholdSlider.value);
 
     thresholdValue.textContent = threshold + "%";
 
-    // Eşik değişimini anında göster.
+    // Eşik değiştiğinde anında güncelle.
     thresholdSlider.addEventListener("input", function () {
-        threshold = Number(this.value);
-        thresholdValue.textContent = threshold + "%";
+
+        const value = Number(this.value);
+
+        if (value >= 50 && value <= 100) {
+
+            threshold = value;
+
+            thresholdValue.textContent =
+                value + "%";
+
+        }
+
     });
 
+    // Butona tekrar tekrar event eklenmesini önle.
+    if (startButton.dataset.settingsInitialized === "true") {
+        return;
+    }
+
+    startButton.dataset.settingsInitialized = "true";
+
+    // Ayarları kaydet ve devam et.
     startButton.addEventListener("click", function (event) {
+
         event.preventDefault();
 
-        const selectedCount = Number(signatureSelect.value);
-        const selectedThreshold = Number(thresholdSlider.value);
+        const selectedCount =
+            Number(signatureSelect.value);
 
+        const selectedThreshold =
+            Number(thresholdSlider.value);
+
+        // İmza sayısı kontrolü
         if (![3, 5, 10].includes(selectedCount)) {
-            alert("3, 5 veya 10 imza seçmelisiniz.");
+
+            alert("Lütfen 3, 5 veya 10 imza seçiniz.");
+
             return;
+
         }
 
-        if (selectedThreshold < 50 || selectedThreshold > 100) {
+        // Eşik kontrolü
+        if (
+            !Number.isFinite(selectedThreshold) ||
+            selectedThreshold < 50 ||
+            selectedThreshold > 100
+        ) {
+
             alert("Benzerlik eşiği %50 ile %100 arasında olmalıdır.");
+
             return;
+
         }
 
+        // Ayarları kaydet.
         signatureCount = selectedCount;
+
         threshold = selectedThreshold;
 
-        document.getElementById("totalSignatures").textContent =
-            signatureCount;
+        savedThresholdForResults = selectedThreshold;
 
-        console.log("Kaydedilen imza sayısı:", signatureCount);
-        console.log("Kaydedilen benzerlik eşiği:", threshold);
+        // İmza sayacını güncelle.
+        totalSignatures.textContent =
+            String(signatureCount);
+
+        console.log("AYARLAR KAYDEDİLDİ", {
+            signatureCount: signatureCount,
+            threshold: threshold,
+            savedThresholdForResults: savedThresholdForResults
+        });
+
+        // İkinci aşamaya geç.
+        const documentStage =
+            document.getElementById("document");
+
+        if (!documentStage) {
+
+            alert(
+                "İkinci aşama bulunamadı. HTML içerisinde id='document' olmalıdır."
+            );
+
+            return;
+
+        }
 
         showStage(2);
+
     });
+
+}
+
+
+/* ==========================================
+   5. ANALİZ EŞİĞİNİ KORU
+========================================== */
+
+function saveAnalysisThreshold() {
+
+    savedThresholdForResults = threshold;
+
+    console.log(
+        "Analizde kullanılacak eşik:",
+        savedThresholdForResults + "%"
+    );
+
+    return savedThresholdForResults;
+
+}
+
+
+/* ==========================================
+   6. DOĞRULAMA KARARI
+========================================== */
+
+function checkVerification(results) {
+
+    const requiredThreshold =
+        savedThresholdForResults;
+
+    const bestScore = Math.max(
+        ...results.map(result => Number(result.score))
+    );
+
+    return {
+
+        bestScore: bestScore,
+
+        threshold: requiredThreshold,
+
+        verified: bestScore >= requiredThreshold
+
+    };
+
+}
+
+
+/* ==========================================
+   7. UYGULAMA BAŞLANGICI
+========================================== */
+
+function startApplication() {
+
+    initializeSettings();
+
+    showStage(1);
+
+}
+
+if (document.readyState === "loading") {
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        startApplication,
+        { once: true }
+    );
+
+} else {
+
+    startApplication();
+
 }
