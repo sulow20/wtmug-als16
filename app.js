@@ -20,3 +20,52 @@ function toMatrix80(source) {
 
   return output;
 }
+function initializeSettings() {
+    const thresholdSlider = document.getElementById("threshold");
+    const thresholdValue = document.getElementById("thresholdValue");
+    const signatureSelect = document.getElementById("signatureCount");
+    const startButton = document.getElementById("startSetup");
+
+    // Varsayılan değerler yalnızca başlangıçta atanır.
+    if (!thresholdSlider.value) {
+        thresholdSlider.value = 85;
+    }
+
+    threshold = Number(thresholdSlider.value);
+
+    thresholdValue.textContent = threshold + "%";
+
+    // Eşik değişimini anında göster.
+    thresholdSlider.addEventListener("input", function () {
+        threshold = Number(this.value);
+        thresholdValue.textContent = threshold + "%";
+    });
+
+    startButton.addEventListener("click", function (event) {
+        event.preventDefault();
+
+        const selectedCount = Number(signatureSelect.value);
+        const selectedThreshold = Number(thresholdSlider.value);
+
+        if (![3, 5, 10].includes(selectedCount)) {
+            alert("3, 5 veya 10 imza seçmelisiniz.");
+            return;
+        }
+
+        if (selectedThreshold < 50 || selectedThreshold > 100) {
+            alert("Benzerlik eşiği %50 ile %100 arasında olmalıdır.");
+            return;
+        }
+
+        signatureCount = selectedCount;
+        threshold = selectedThreshold;
+
+        document.getElementById("totalSignatures").textContent =
+            signatureCount;
+
+        console.log("Kaydedilen imza sayısı:", signatureCount);
+        console.log("Kaydedilen benzerlik eşiği:", threshold);
+
+        showStage(2);
+    });
+}
