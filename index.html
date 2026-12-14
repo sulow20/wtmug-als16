@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#14243a">
+  <meta name="description" content="Tamamen cihaz üzerinde çalışan imza doğrulama uygulaması">
+  <title>İmza Doğrulama Sistemi</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">✍️ İMZA DOĞRULAMA</div>
+  <div class="subtitle">Güvenli Belge Kontrol Sistemi</div>
+</header>
+
+<nav class="steps">
+  <div class="step active" id="step1">1<br>Kurulum</div>
+  <div class="step" id="step2">2<br>Evrak</div>
+  <div class="step" id="step3">3<br>İmza</div>
+  <div class="step" id="step4">4<br>Sonuç</div>
+</nav>
+
+<main>
+
+<!-- AŞAMA 1 -->
+<section id="setup" class="panel">
+  <h2>1. Kontrolör Ayarları</h2>
+  <p>İmza doğrulama işlemi için gerekli ayarları yapınız.</p>
+
+  <label>Alınacak imza sayısı</label>
+  <select id="signatureCount">
+    <option value="3">3 İmza</option>
+    <option value="5" selected>5 İmza</option>
+    <option value="10">10 İmza</option>
+  </select>
+
+  <label>Minimum benzerlik eşiği: <strong id="thresholdValue">85%</strong></label>
+  <input type="range" id="threshold" min="50" max="100" value="85">
+
+  <div class="privacy">
+    🔒 Gizlilik: Evrak ve imza görüntüleri internet üzerinden gönderilmez.
+    Bütün işlemler cihazınızda gerçekleştirilir.
+  </div>
+
+  <button id="startSetup">Ayarları Kaydet ve Devam Et</button>
+</section>
+
+<!-- AŞAMA 2 -->
+<section id="document" class="panel hidden">
+  <h2>2. Evrak İmzasını Yükle</h2>
+  <p>Resmî evraktaki ıslak imzayı dairesel alana yerleştiriniz.</p>
+
+  <div class="camera-area">
+    <video id="camera" autoplay playsinline muted></video>
+    <canvas id="cropCanvas" width="320" height="320"></canvas>
+    <div class="circle-guide"></div>
+  </div>
+
+  <div class="button-row">
+    <button id="cameraBtn">📷 Kamerayı Aç</button>
+    <button id="captureBtn">Fotoğraf Çek</button>
+  </div>
+
+  <label>Galeriden veya dosyadan yükle</label>
+  <input type="file" id="fileInput" accept="image/*">
+
+  <label>Siyah-beyaz eşik: <strong id="bwValue">145</strong></label>
+  <input type="range" id="bwThreshold" min="30" max="240" value="145">
+
+  <label>Yakınlaştırma</label>
+  <input type="range" id="zoom" min="1" max="3" step="0.05" value="1">
+
+  <p>Görüntüyü parmağınızla sürükleyerek dairesel alana oturtabilirsiniz.</p>
+
+  <div class="button-row">
+    <button id="processImage">Siyah-Beyaz Yap</button>
+    <button id="undoEraser">↶ Geri Al</button>
+  </div>
+
+  <label>Silgi boyutu</label>
+  <input type="range" id="eraserSize" min="3" max="40" value="12">
+
+  <label class="check-label">
+    <input type="checkbox" id="eraserMode">
+    Silgi aracını etkinleştir
+  </label>
+
+  <p class="hint">Siyah imza piksellerini silmek için imza çevresindeki alanlara dokunun.</p>
+
+  <div class="button-row">
+    <button class="secondary" id="backToSetup">Geri</button>
+    <button id="goToSign">Evrak İmzasını Onayla</button>
+  </div>
+</section>
+
+<!-- AŞAMA 3 -->
+<section id="signing" class="panel hidden">
+
+  <div class="security-warning">
+    Sayın kontrolör, imzalı evrakı imza sahibinin göremeyeceği bir konumda tutunuz.
+  </div>
+
+  <h2>3. Dokunmatik İmza</h2>
+  <p>İmza sahibi, aşağıdaki dairesel alana işaret parmağının ucuyla imza atmalıdır.</p>
+
+  <div class="counter">
+    İmza <span id="currentSignature">1</span> /
+    <span id="totalSignatures">5</span>
+  </div>
+
+  <div class="signature-area">
+    <canvas id="signatureCanvas" width="320" height="320"></canvas>
+    <div class="signature-circle"></div>
+  </div>
+
+  <div class="button-row">
+    <button class="secondary" id="clearSignature">Temizle</button>
+    <button id="nextSignature">Sonraki İmza</button>
+  </div>
+</section>
+
+<!-- AŞAMA 4 -->
+<section id="analysis" class="panel hidden">
+  <h2>4. İmza Karşılaştırma</h2>
+
+  <p>İmzalarınız karşılaştırılıyor. Lütfen uygulamayı kapatmayınız.</p>
+
+  <div class="progress-info">
+    <span id="progressText">Analiz hazırlanıyor...</span>
+    <strong id="progressPercent">0%</strong>
+  </div>
+
+  <progress id="progressBar" max="100" value="0"></progress>
+
+  <div class="analysis-details">
+    <p>İşlenen imza: <strong id="workingSignature">-</strong></p>
+    <p>Anlık ölçek: <strong id="workingScale">-</strong></p>
+    <p>Test edilen poz: <strong id="workingPositions">0</strong></p>
+  </div>
+
+  <div id="results"></div>
+</section>
+
+</main>
+
+<footer>
+  <p>İmza Doğrulama PWA | ALŞ16</p>
+  <p>Verileriniz cihazınızda kalır.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
