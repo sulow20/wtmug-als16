@@ -438,3 +438,73 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 });
+
+/* =====================================
+   EVRAK İMZASINI ONAYLA
+===================================== */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const approveButton = document.getElementById("goToSign");
+
+    if (!approveButton) {
+        console.error("goToSign butonu bulunamadı!");
+        return;
+    }
+
+    approveButton.addEventListener("click", function (event) {
+
+        event.preventDefault();
+
+        // Görüntü kontrolü
+        if (typeof bwReady === "undefined" || !bwReady) {
+            alert("Önce evrak imzasını siyah-beyaz hâle getiriniz.");
+            return;
+        }
+
+        if (typeof cropCtx === "undefined") {
+            alert("İmza görüntüsü bulunamadı.");
+            return;
+        }
+
+        // Referans imzayı hazırla
+        const data = cropCtx.getImageData(0, 0, 320, 320);
+
+        if (typeof imageToBinary !== "function") {
+            alert("Görüntü işleme fonksiyonu bulunamadı.");
+            return;
+        }
+
+        const binary = imageToBinary(data);
+
+        if (typeof countInk === "function" && countInk(binary) < 5) {
+            alert("Evrak imzası algılanamadı. Lütfen görüntüyü kontrol edin.");
+            return;
+        }
+
+        // Referans imzayı kaydet
+        reference = binary;
+
+        // İmza aşamasını hazırla
+        signatures = [];
+        current = 0;
+
+        document.getElementById("currentSignature").textContent = "1";
+
+        document.getElementById("totalSignatures").textContent =
+            signatureCount;
+
+        if (typeof clearSignature === "function") {
+            clearSignature();
+        }
+
+        if (typeof updateSignatureCounter === "function") {
+            updateSignatureCounter();
+        }
+
+        // Üçüncü aşamaya geç
+        showStage(3);
+
+    });
+
+});
