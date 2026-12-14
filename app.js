@@ -331,3 +331,110 @@ if (document.readyState === "loading") {
     startApplication();
 
 }
+
+/* =====================================
+   KAMERA SİSTEMİ
+===================================== */
+
+let cameraStream = null;
+
+// Kamerayı aç
+async function openCamera() {
+    const video = document.getElementById("camera");
+
+    if (!video) {
+        alert("HTML içerisinde camera ID bulunamadı.");
+        return;
+    }
+
+    try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            alert("Kamera için HTTPS bağlantısı gereklidir.");
+            return;
+        }
+
+        stopCamera();
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+                facingMode: { ideal: "environment" }
+            }
+        });
+
+        video.srcObject = cameraStream;
+        video.style.display = "block";
+
+        await video.play();
+
+    } catch (error) {
+        console.error(error);
+        alert("Kamera açılamadı: " + error.message);
+    }
+}
+
+// Kamerayı kapat
+function stopCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    const video = document.getElementById("camera");
+
+    if (video) {
+        video.srcObject = null;
+        video.style.display = "none";
+    }
+}
+
+// Fotoğraf çek
+function capturePhoto() {
+    const video = document.getElementById("camera");
+
+    if (!cameraStream || !video.videoWidth) {
+        alert("Önce kamerayı açın.");
+        return;
+    }
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.drawImage(video, 0, 0);
+
+    const photo = new Image();
+
+    photo.onload = function () {
+        image = photo;
+
+        zoom = 1;
+        panX = 0;
+        panY = 0;
+
+        redrawImage();
+    };
+
+    photo.src = canvas.toDataURL("image/png");
+
+    stopCamera();
+}
+
+// Butonları bağla
+document.addEventListener("DOMContentLoaded", function () {
+
+    const cameraButton = document.getElementById("cameraBtn");
+    const captureButton = document.getElementById("captureBtn");
+
+    if (cameraButton) {
+        cameraButton.addEventListener("click", openCamera);
+    }
+
+    if (captureButton) {
+        captureButton.addEventListener("click", capturePhoto);
+    }
+
+});
